@@ -147,11 +147,18 @@ class ControllerMonitor(QThread):
                 self._poll_count = 0
                 self._poll_ts = now
 
-            if now - last_emit >= 0.03:
+            # La interfaz recibe 25 Hz conectado y 10 Hz buscando mando.
+            emit_interval = 0.04 if self._joy is not None or self.demo else 0.1
+            if now - last_emit >= emit_interval:
                 last_emit = now
                 self.state_changed.emit(self._snapshot(now))
 
-            time.sleep(0.0007 if self.max_poll else 0.0035)
+            # Sin mando basta comprobar eventos a 50 Hz; al conectarlo,
+            # el modo normal sondea a 200 Hz y el máximo opcional a 400 Hz.
+            if self._joy is None and not self.demo:
+                time.sleep(0.02)
+            else:
+                time.sleep(0.0025 if self.max_poll else 0.005)
 
         self._close_hid()
 

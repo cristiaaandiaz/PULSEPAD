@@ -75,7 +75,7 @@ Todos se aplican al instante y son **reversibles** (se guardan en
 | Ajuste | Qué hace | Efecto real |
 |---|---|---|
 | **Prioridad del proceso** | Pone el proceso en `HIGH_PRIORITY_CLASS` y el hilo de sondeo en prioridad alta, y fija el temporizador de Windows a 1 ms (`timeBeginPeriod`) | Menos jitter: Windows no deja el hilo de lectura sin CPU ni redondea los `sleep` a 15,6 ms |
-| **Sondeo de enlace máximo** | Lee informes HID sin pausas (bucle de ~0,7 ms) | Recoge cada informe en cuanto llega; sube la tasa de sondeo de ~280 Hz a ~1.400 Hz |
+| **Sondeo de enlace máximo** | Sondea el enlace cada ~2,5 ms (hasta ~400 Hz); en modo normal, cada ~5 ms (~200 Hz) | El modo normal mantiene una respuesta fluida con menos actividad; el máximo opcional reduce la espera por informes |
 | **Desactivar Game DVR** | Escribe en `HKCU` las claves de grabación en segundo plano y Game Bar | Quita captura de fondo que añade latencia de fotograma |
 | **Plan de energía: alto rendimiento** | Lanza `powercfg /setactive SCHEME_MIN` con UAC | Evita el ahorro de energía de CPU |
 

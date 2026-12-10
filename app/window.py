@@ -6,7 +6,7 @@ import os
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QRectF, Qt, QTimer
+from PySide6.QtCore import QEvent, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
@@ -68,6 +68,19 @@ def _label(text: str, font: QFont, color: str, spacing: float = 0.0) -> QLabel:
     lab.setFont(font)
     lab.setStyleSheet(f"color:{color}; background:transparent;")
     return lab
+
+
+def _set_text(lab: QLabel, text: str) -> None:
+    """setText solo si cambia: si no, Qt rehace la maquetacion en cada refresco."""
+    if lab.text() != text:
+        lab.setText(text)
+
+
+def _set_css(lab: QLabel, css: str) -> None:
+    """setStyleSheet es caro (reparsea y repule el estilo); solo si cambia."""
+    if lab.property("padCss") != css:
+        lab.setProperty("padCss", css)
+        lab.setStyleSheet(css)
 
 
 class LogoMark(QWidget):
@@ -136,7 +149,7 @@ class MainWindow(QWidget):
             self._animated.append(row)
 
         self._ticker = QTimer(self)
-        self._ticker.setInterval(20)
+        self._ticker.setInterval(33)
         self._ticker.timeout.connect(self._tick)
         self._ticker.start()
 
@@ -372,15 +385,15 @@ class MainWindow(QWidget):
 
         if st.connected:
             live = st.age_ms < 200
-            self.age.setText("● EN VIVO" if live else "● SIN FLUJO")
-            self.age.setStyleSheet(
-                f"color:{T.GREEN if live else T.AMBER}; background:transparent;")
+            _set_text(self.age, "● EN VIVO" if live else "● SIN FLUJO")
+            _set_css(self.age,
+                     f"color:{T.GREEN if live else T.AMBER}; background:transparent;")
         else:
-            self.age.setText("")
+            _set_text(self.age, "")
 
         if st.connected:
             name = st.model or st.name or "Control"
-            self.device.setText(name)
+            _set_text(self.device, name)
             parts = []
             if st.transport:
                 parts.append(st.transport.upper())
@@ -388,30 +401,40 @@ class MainWindow(QWidget):
                 parts.append("BATERÍA DIRECTA HID")
             elif st.battery_source == "sdl":
                 parts.append("BATERÍA ESTIMADA (SDL)")
-            self.subdevice.setText(" · ".join(parts) if parts else "Enlace activo")
+            _set_text(self.subdevice, " · ".join(parts) if parts else "Enlace activo")
         else:
-            self.device.setText("Sin control detectado")
-            self.subdevice.setText("Enciende el mando y mantenlo emparejado")
+            _set_text(self.device, "Sin control detectado")
+            _set_text(self.subdevice, "Enciende el mando y mantenlo emparejado")
 
-        self.big_ms.setText(f"{st.interval_ms:.1f}" if st.interval_ms else "—")
-        self.big_ms.setStyleSheet(
-            f"color:{T.TEXT if st.interval_ms else T.DIM}; background:transparent;")
-        self.link_detail.setText(
-            f"{st.report_hz:.0f} Hz · jitter {st.jitter_ms:.2f} ms" if st.interval_ms else "sin informes"
-        )
+        _set_text(self.big_ms, f"{st.interval_ms:.1f}" if st.interval_ms else "—")
+        _set_css(self.big_ms,
+                 f"color:{T.TEXT if st.interval_ms else T.DIM}; background:transparent;")
+        _set_text(self.link_detail,
+                  f"{st.report_hz:.0f} Hz · jitter {st.jitter_ms:.2f} ms"
+                  if st.interval_ms else "sin informes")
         self.spark.set_data(st.samples, st.interval_ms)
-        self.t_source.setText(("HID DIRECTO" if st.hid_ok else "SDL") if st.connected else "—")
-        self.t_source.setStyleSheet(
-            f"color:{T.CYAN if st.hid_ok else T.AMBER}; background:transparent;")
+        _set_text(self.t_source, ("HID DIRECTO" if st.hid_ok else "SDL") if st.connected else "—")
+        _set_css(self.t_source,
+                 f"color:{T.CYAN if st.hid_ok else T.AMBER}; background:transparent;")
         self.t_link.set_value(f"{st.report_hz:.0f} Hz" if st.report_hz else "—")
         self.t_jitter.set_value(f"{st.jitter_ms:.2f} ms" if st.interval_ms else "—")
         self.t_level.set_value(f"{st.battery_step}/10" if st.battery_step is not None else "—",
                                T.GREEN if st.charge in ("charging", "full") else None)
-        self.poll_label.setText(f"SONDEO {st.poll_hz:.0f} Hz")
-        self.hid_label.setText("HID OK" if st.hid_ok else "HID N/D")
+        _set_text(self.poll_label, f"SONDEO {round(st.poll_hz / 10) * 10:.0f} Hz")
+        _set_text(self.hid_label, "HID OK" if st.hid_ok else "HID N/D")
         self.pad.set_state(st)
 
     def closeEvent(self, event) -> None:
         self._ticker.stop()
         winapi.timer_resolution.disable()
         super().closeEvent(event)
+
+    def changeEvent(self, event) -> None:
+        # minimizada u oculta no hay nada que animar: se para el reloj de repintado
+        if event.type() == QEvent.Type.WindowStateChange:
+            if self.isMinimized():
+                self._ticker.stop()
+            elif self.isVisible():
+                self._last_tick = time.perf_counter()
+                self._ticker.start()
+        super().changeEvent(event)

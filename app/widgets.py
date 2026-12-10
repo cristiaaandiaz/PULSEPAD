@@ -6,7 +6,7 @@ import math
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import (
     QBrush, QColor, QFontMetricsF, QLinearGradient, QPainter, QPainterPath,
-    QPen, QRadialGradient,
+    QPen, QPixmap, QRadialGradient,
 )
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
@@ -63,11 +63,30 @@ class Shell(QFrame):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setMouseTracking(True)
         self._grab = None
+        self._bg: QPixmap | None = None
+        self._bg_size = (0, 0)
+
+    def resizeEvent(self, event) -> None:
+        self._bg = None  # el fondo se rehace solo cuando cambia el tamaño
+        super().resizeEvent(event)
 
     def paintEvent(self, event) -> None:
+        size = (self.width(), self.height())
+        if self._bg is None or self._bg_size != size:
+            self._bg = self._render_bg(*size)
+            self._bg_size = size
         p = QPainter(self)
+        p.drawPixmap(0, 0, self._bg)
+
+    def _render_bg(self, w: int, h: int) -> QPixmap:
+        """Gradiente, rejilla, resplandores y borde: se dibujan una sola vez."""
+        ratio = self.devicePixelRatioF()
+        pm = QPixmap(max(1, int(w * ratio)), max(1, int(h * ratio)))
+        pm.setDevicePixelRatio(ratio)
+        pm.fill(Qt.GlobalColor.transparent)
+
+        p = QPainter(pm)
         _paint_base(p)
-        w, h = self.width(), self.height()
         m = 10
         rect = QRectF(m, m, w - 2 * m, h - 2 * m)
         radius = 20
@@ -116,6 +135,8 @@ class Shell(QFrame):
         p.drawRoundedRect(rect, radius, radius)
         p.setPen(QPen(QColor(255, 255, 255, 14), 1))
         p.drawRoundedRect(rect.adjusted(1, 1, -1, -1), radius - 1, radius - 1)
+        p.end()
+        return pm
 
     # arrastre / redimensionado nativo
     def mousePressEvent(self, event) -> None:
@@ -175,6 +196,7 @@ class StatusPill(QWidget):
         self._text = "DESCONECTADO"
         self._sub = ""
         self._phase = 0.0
+        self._pulse = 0.0
         self._resize_to_text()
 
     def _resize_to_text(self) -> None:
@@ -192,7 +214,12 @@ class StatusPill(QWidget):
 
     def tick(self, dt: float) -> None:
         self._phase += dt
-        if self._on:
+        if not self._on:
+            return
+        # el pulso no necesita 50 fps: 20 fps se ve igual y cuesta la mitad
+        self._pulse += dt
+        if self._pulse >= 0.05:
+            self._pulse = 0.0
             self.update()
 
     def paintEvent(self, event) -> None:
@@ -250,18 +277,30 @@ class BatteryGauge(QWidget):
         self._source = "none"
 
     def set_state(self, pct: int | None, charge: str, connected: bool, source: str) -> None:
-        self._target = None if pct is None else float(max(0, min(100, pct)))
+        target = None if pct is None else float(max(0, min(100, pct)))
+        if (target, charge, connected, source) == (self._target, self._charge,
+                                                  self._connected, self._source):
+            return
+        self._target = target
         self._charge = charge
         self._connected = connected
         self._source = source
+        self.update()
+
+    def _sweep(self) -> bool:
+        """Barrido animado: solo cuando carga y aún no hay porcentaje."""
+        return self._connected and self._target is None and self._charge in ("charging", "full")
 
     def tick(self, dt: float) -> None:
         self._phase += dt
         target = self._target or 0.0
+        before = self._shown
         self._shown += (target - self._shown) * min(1.0, dt * 7.0)
         if abs(target - self._shown) < 0.05:
             self._shown = target
-        self.update()
+        # sin cambios visibles no se repinta: la batería solo se mueve en pasos de 10 %
+        if self._shown != before or self._sweep():
+            self.update()
 
     def _accent(self) -> QColor:
         if not self._connected:
@@ -537,9 +576,11 @@ class ToggleRow(QFrame):
 
     def tick(self, dt: float) -> None:
         target = 1.0 if self._on else 0.0
+        before = self._pos
         self._pos += (target - self._pos) * min(1.0, dt * 14.0)
         self._phase += dt
-        self.update()
+        if abs(target - self._pos) > 0.005 or abs(self._pos - before) > 0.005:
+            self.update()
 
     def paintEvent(self, event) -> None:
         p = QPainter(self)
