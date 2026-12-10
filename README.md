@@ -1,9 +1,21 @@
 # PulsePad
 
+[![Release](https://img.shields.io/github/v/release/cristiaaandiaz/PULSEPAD?style=flat-square)](https://github.com/cristiaaandiaz/PULSEPAD/releases/latest)
+[![Licencia MIT](https://img.shields.io/github/license/cristiaaandiaz/PULSEPAD?style=flat-square)](LICENSE)
+[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows11&logoColor=white)](#descargar)
+
 Monitor de **DualShock 4 / DualSense** para Windows, con interfaz oscura tipo HUD,
 lectura **real** de batería y ajustes para reducir el input lag.
 
 ![ventana](docs/preview.png)
+
+## Descargar
+
+No hace falta instalar Python: baja el ejecutable desde
+**[Releases → PulsePad.exe](https://github.com/cristiaaandiaz/PULSEPAD/releases/latest)**.
+
+El binario no está firmado, así que la primera vez Windows puede avisar de
+"aplicación desconocida": **Más información → Ejecutar de todas formas**.
 
 ## Qué hace
 
