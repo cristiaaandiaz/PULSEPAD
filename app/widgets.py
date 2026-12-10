@@ -62,6 +62,7 @@ class Shell(QFrame):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setMouseTracking(True)
+        self._grab = None
 
     def paintEvent(self, event) -> None:
         p = QPainter(self)
@@ -132,14 +133,35 @@ class Shell(QFrame):
             edges |= Qt.Edge.LeftEdge
         if pos.x() > w - e:
             edges |= Qt.Edge.RightEdge
+
         handle = self.window().windowHandle()
-        if int(edges) and handle is not None:
-            handle.startSystemResize(edges)
+        if edges and handle is not None and handle.startSystemResize(edges):
             return
-        if pos.y() < 72 and handle is not None:
-            handle.startSystemMove()
+        if pos.y() >= 72:
+            return super().mousePressEvent(event)
+        if handle is not None and handle.startSystemMove():
             return
-        super().mousePressEvent(event)
+
+        # plan B: si Windows no cede el arrastre nativo, lo hacemos a mano
+        self._grab = event.globalPosition().toPoint() - self.window().frameGeometry().topLeft()
+        self.grabMouse()
+        event.accept()
+
+    def mouseMoveEvent(self, event) -> None:
+        if getattr(self, "_grab", None) is not None:
+            if event.buttons() & Qt.MouseButton.LeftButton:
+                self.window().move(event.globalPosition().toPoint() - self._grab)
+            else:
+                self._grab = None
+                self.releaseMouse()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if getattr(self, "_grab", None) is not None:
+            self._grab = None
+            self.releaseMouse()
+        super().mouseReleaseEvent(event)
 
 
 # --------------------------------------------------------------------------- #

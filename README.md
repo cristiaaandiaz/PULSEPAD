@@ -37,6 +37,9 @@ El binario no está firmado, así que la primera vez Windows puede avisar de
 run.bat
 ```
 
+La ventana no tiene marco: **arrástrala desde la barra superior** (el título) y
+redimensiónala arrastrando los bordes o las esquinas.
+
 La primera vez crea `.venv` e instala las dependencias (PySide6, pygame-ce, hidapi).
 También puedes usar Python directamente:
 
