@@ -111,3 +111,8 @@ tools/make_icon.py   genera icon.ico
   batería puede quedarse en **ESTIMADO**.
 - Con Bluetooth, el primer informe completo puede tardar un segundo: la app le pide
   al DS4 los informes extendidos (lo mismo que hace SDL).
+
+## Licencia
+
+MIT. Puedes usarlo, modificarlo y redistribuirlo manteniendo el aviso de copyright.
+
